@@ -103,7 +103,6 @@ class SCTransFeatureExtractor:
             try:
                 transform = log.get_actor_transform(actor_id, frame)
                 velocity = log.get_actor_velocity(actor_id, frame)
-                acceleration = log.get_actor_acceleration(actor_id, frame)
                 timestamp = log.get_elapsed_time(frame)
 
                 records.append({
@@ -111,7 +110,6 @@ class SCTransFeatureExtractor:
                     'pos_x': transform.location.x, 'pos_y': transform.location.y,
                     'yaw': transform.rotation.yaw,
                     'vel_x': velocity.x, 'vel_y': velocity.y,
-                    'acc_x': acceleration.x, 'acc_y': acceleration.y,
                 })
             except Exception:
                 continue
@@ -130,7 +128,11 @@ class SCTransFeatureExtractor:
 
         ego_df['speed'] = np.sqrt(ego_df['vel_x']**2 + ego_df['vel_y']**2)
         ego_df['long_accel'] = np.gradient(ego_df['speed'], ego_df.index)
-        accel_mag = np.sqrt(ego_df['acc_x']**2 + ego_df['acc_y']**2)
+        # acc_x/acc_y from the CARLA recorder are always zero (acceleration is not
+        # stored in .log files). Derive acceleration components from velocity instead.
+        acc_x_derived = np.gradient(ego_df['vel_x'], ego_df.index)
+        acc_y_derived = np.gradient(ego_df['vel_y'], ego_df.index)
+        accel_mag = np.sqrt(acc_x_derived**2 + acc_y_derived**2)
         
         # Calculate jerk with proper handling
         if len(accel_mag) >= 5:
